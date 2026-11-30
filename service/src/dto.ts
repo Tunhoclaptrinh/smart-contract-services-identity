@@ -213,3 +213,22 @@ export class AcceptInvitationDto {
   @MaxLength(250)
   displayName?: string;
 }
+
+export class OAuthExchangeDto {
+  @ApiProperty({ description: "Single-use code returned after OAuth callback" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  code!: string;
+}
+
+export class OAuthLinkDto {
+  @ApiPropertyOptional({
+    description: "Relative path to return to after linking completes",
+    example: "/account",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  returnTo?: string;
+}

@@ -16,9 +16,10 @@ làm đổi phạm vi (luật ở mục 4 của `CLAUDE.md`, CI `pnpm check:docs
 
 | Tệp | Làm gì |
 | --- | --- |
-| `main.ts` | Module gốc: `AuthController`, `JwksController`, `BaseController` (CRUD `/resources`), `PermissionsController`, `AuditExportController`, `HealthController`; `ThrottlerModule`; guard toàn cục theo thứ tự `ClientThrottlerGuard` → `AuthGuard` → `RolesGuard`; `bootstrapService({ port: 3001 })`, seed trước khi nghe |
-| `auth.ts` | `AuthService`: phiên (`login` có khoá tài khoản, `refresh` xoay vòng, `logout`), mật khẩu (`changePassword`, `forgotPassword`, `resetPasswordWithToken`, `resetPassword` của quản trị), lời mời (`invite`, `invitation`, `acceptInvitation`), `outbox` (demo), `register`, `demoAccounts`/`demoLogin`, `authenticate`, `seed`; `AuthGuard`; `JwksController`; `AuthController` (route `/auth/*`, đặt cookie `sc_refresh`) |
-| `dto.ts` | DTO `class-validator` của mọi body `/auth/*` (lớp kiểm 1: hình dạng) |
+| `main.ts` | Module gốc: `AuthController`, `OAuthController`, `JwksController`, `BaseController` (CRUD `/resources`), `PermissionsController`, `AuditExportController`, `HealthController`; `ThrottlerModule`; guard toàn cục theo thứ tự `ClientThrottlerGuard` → `AuthGuard` → `RolesGuard`; `bootstrapService({ port: 3001 })`, seed trước khi nghe |
+| `auth.ts` | `AuthService`: phiên (`login` có khoá tài khoản, `refresh` xoay vòng, `logout`, `issueSession` dùng chung cho SSO), mật khẩu (`changePassword`, `forgotPassword`, `resetPasswordWithToken`, `resetPassword` của quản trị), lời mời (`invite`, `invitation`, `acceptInvitation`), `outbox` (demo), `register`, `demoAccounts`/`demoLogin`, `authenticate`, `seed`; `AuthGuard`; `JwksController`; `AuthController` (route `/auth/*`, đặt cookie `sc_refresh`) |
+| `oauth.ts` | `OAuthService`, `OAuthController`: OAuth2/OIDC Authorization Code + PKCE cho `github` và `google` (thuần `fetch`, không thêm thư viện ngoài); quản lý `oauth-states` (hết hạn 10 phút, dùng một lần, so sánh hằng thời gian `timingSafeEqual`), bảng liên kết `(provider, subject)` duy nhất (`oauth-links`), mã trao đổi một lần `OAUTH_EXCHANGE`, chặn open redirect `safeReturnTo`, liên kết/gỡ liên kết |
+| `dto.ts` | DTO `class-validator` của mọi body `/auth/*` và `/auth/oauth/*` (lớp kiểm 1: hình dạng) |
 | `credentials.ts` | Chính sách mật khẩu (`passwordProblem`), sinh và băm bí mật, hàng refresh token và mã một lần, hộp thư đi (`sendMail`), `webLink` |
 | `throttle.ts` | `ClientThrottlerGuard`: giới hạn theo địa chỉ client (`x-forwarded-for` sau gateway), 429 `TOO_MANY_REQUESTS` |
 | `seed-directory.ts` | Danh bạ seed: tổ chức `OPS`, các công ty và tài khoản mẫu (`buildDirectory`), tài khoản nổi bật cho màn đăng nhập demo |
@@ -79,6 +80,33 @@ sequenceDiagram
   S-->>U: phiên đăng nhập; tài khoản ACTIVE
 ```
 
+Đăng nhập một lần SSO (OAuth2/OIDC Authorization Code + PKCE):
+
+```mermaid
+sequenceDiagram
+  participant W as Web
+  participant I as identity (/auth/oauth)
+  participant P as GitHub / Google
+  W->>I: GET /auth/providers
+  I-->>W: ["github", "google"] (các nhà cung cấp có cấu hình)
+  W->>I: GET /auth/oauth/{provider}/start?returnTo=/contracts
+  I->>I: Kiểm safeReturnTo, sinh state + PKCE code_verifier (TTL 10 phút)
+  I-->>W: 302 tới authorize URL (state, code_challenge S256)
+  W->>P: Người dùng đồng ý cấp quyền
+  P-->>I: GET /auth/oauth/{provider}/callback?code&state
+  I->>I: So sánh state hằng thời gian, xoá ngay (1 lần), đổi code + code_verifier lấy profile
+  alt Email chưa xác minh
+    I-->>W: 422 OAUTH_EMAIL_UNVERIFIED
+  else Đã có (provider, subject) hoặc email đã xác minh trùng tài khoản ACTIVE
+    I->>I: Tìm/liên kết tài khoản, ghi audit LOGIN_OAUTH, sinh mã trao đổi 1 lần
+  else Người dùng mới hoàn toàn (và SIGNUP != false)
+    I->>I: Tạo tổ chức riêng + tài khoản role thấp nhất SUPPLIER (không mật khẩu), ghi audit
+  end
+  I-->>W: 302 /auth/callback?code=<1-lần>&returnTo=...
+  W->>I: POST /auth/oauth/exchange { code }
+  I-->>W: Access token RS256 + Set-Cookie sc_refresh (y như /auth/login)
+```
+
 ## Dữ liệu sở hữu
 
 | Collection | Ý nghĩa | Khai báo trong `packages/contracts/resources.json`? |
@@ -87,7 +115,9 @@ sequenceDiagram
 | users | Tài khoản, vai trò, `status` (`INVITED`/`ACTIVE`), `tokenVersion`, bộ đếm đăng nhập sai, `lockedUntil` | Có (mục nền) |
 | settings | Cấu hình hệ thống | Có (mục nền) |
 | refresh-tokens | Hash refresh token, họ (`familyId`), hạn, đã dùng, đã thu hồi | Không: không lộ qua `/resources` |
-| one-time-tokens | Hash mã đặt lại mật khẩu và mã mời, mục đích, hạn, đã dùng | Không |
+| one-time-tokens | Hash mã đặt lại mật khẩu, mã mời và mã trao đổi OAuth một lần, mục đích, hạn, đã dùng | Không |
+| oauth-states | Hash `state` PKCE (TTL 10 phút, 1 lần), `codeVerifier`, `returnTo`, `mode` | Không |
+| oauth-links | Liên kết duy nhất `(provider, subject)` ↔ `userId` cho SSO | Không |
 | mail-outbox | Thư chờ gửi (200 thư gần nhất); demo xem qua `GET /auth/outbox` | Không |
 
 ## Endpoint
@@ -112,6 +142,13 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `GET /.well-known/jwks.json` | công khai | — (khoá công khai RS256 cho gateway và service khác) |
 | `POST /auth/users/:id/password` | `users:reset-password` | 404 `USER_NOT_FOUND`; 403 khi `ORG_ADMIN` đụng tài khoản không được quản |
 | `POST /auth/reset-demo` | `demo:reset` | 404 `DEMO_LOGIN_DISABLED` |
+| `GET /auth/providers` | công khai | Trả danh sách provider đang bật (`github`, `google`) |
+| `GET /auth/oauth/:provider/start` | công khai, giới hạn theo IP | 302 sang provider; 400 `INVALID_RETURN_TO`; 404 `PROVIDER_DISABLED`; 429 `TOO_MANY_REQUESTS` |
+| `GET /auth/oauth/:provider/callback` | công khai, giới hạn theo IP | 302 về web kèm `code` 1 lần; 400 `INVALID_OAUTH_STATE`; 401 `OAUTH_EXCHANGE_FAILED`; 404 `PROVIDER_DISABLED`; 409 `OAUTH_ALREADY_LINKED`; 422 `OAUTH_EMAIL_UNVERIFIED` |
+| `POST /auth/oauth/exchange` | công khai, giới hạn theo IP | 200 cấp cặp token RS256 + `sc_refresh`; 400 `INVALID_OR_EXPIRED_TOKEN`; 429 `TOO_MANY_REQUESTS` |
+| `GET /auth/oauth/links` | đã đăng nhập | 200 `{ hasPassword, links }` |
+| `POST /auth/oauth/link/:provider` | đã đăng nhập, giới hạn theo IP | 200 `{ authorizeUrl, state }`; 400 `INVALID_RETURN_TO`; 404 `PROVIDER_DISABLED` |
+| `DELETE /auth/oauth/link/:provider` | đã đăng nhập, giới hạn theo IP | 200 `{ unlinked: true }`; 404 `OAUTH_LINK_NOT_FOUND`; 409 `CANNOT_UNLINK_LAST_AUTH` |
 | CRUD `/resources/{organizations,users,settings}` | theo `permissions.json` | lỗi của chassis (`MODULES.md`) |
 
 ## Token
@@ -149,6 +186,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `test/resource.test.mjs` | CRUD chung trên dữ liệu của identity |
 | `test/auth-flows.test.mjs` | Chính sách mật khẩu, refresh xoay vòng và phát hiện dùng lại, đăng xuất, khoá tài khoản, đổi và đặt lại mật khẩu, lời mời |
 | `test/http.test.mjs` | Chạy service thật: DTO 400 kèm `errors[]`, cookie refresh, 401/403/404, JWKS, 202 quên mật khẩu, 429 theo IP |
+| `test/oauth.test.mjs` | SSO GitHub & Google bằng mock HTTP server (PKCE, state hằng thời gian/hết hạn/dùng lại, email chưa xác minh, tạo tài khoản mới/liên kết qua email, open redirect, gỡ liên kết cuối, rate limit, provider tắt) |
 
 ## Rà soát nghiệp vụ
 

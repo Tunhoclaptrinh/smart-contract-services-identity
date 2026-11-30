@@ -180,13 +180,25 @@ export class AuthService {
       ...extra,
     };
   }
-  private async recordAccess(action: string, user: RecordEntity) {
+  async writeAudit(
+    action: string,
+    user: RecordEntity | Actor,
+    extra: Record<string, unknown> = {},
+  ) {
     await this.repo.mutate("audit", (entries) =>
-      entries.push(this.auditEntry(action, user)),
+      entries.push(this.auditEntry(action, user, extra)),
     );
+  }
+  private async recordAccess(action: string, user: RecordEntity) {
+    await this.writeAudit(action, user);
   }
 
   // ------------------------------------------------------------ sessions
+
+  /** Issues an access + rotating refresh token pair for `user`. */
+  issueSession(user: RecordEntity, familyId?: string): Promise<Session> {
+    return this.session(user, familyId);
+  }
 
   /** Access token plus a new refresh token (a new family unless rotating one). */
   private async session(
@@ -234,7 +246,7 @@ export class AuthService {
       );
     const matches = await bcrypt.compare(
       password,
-      user ? String(user.passwordHash) : NO_USER_HASH,
+      user && user.passwordHash ? String(user.passwordHash) : NO_USER_HASH,
     );
     if (!user || !matches || user.active === false) {
       if (user && !matches) await this.countFailure(user.id);
@@ -364,6 +376,7 @@ export class AuthService {
     if (!user) throw new UnauthorizedException("INVALID_SESSION");
     if (
       typeof currentPassword !== "string" ||
+      !user.passwordHash ||
       !(await bcrypt.compare(currentPassword, String(user.passwordHash)))
     )
       throw new BadRequestException("CURRENT_PASSWORD_INCORRECT");
@@ -955,14 +968,17 @@ function cookieValue(header: unknown, name: string) {
   }
   return undefined;
 }
-const withCookie = async (res: CookieResponse, session: Promise<Session>) => {
+export const withCookie = async (
+  res: CookieResponse,
+  session: Promise<Session>,
+) => {
   const value = await session;
   setRefreshCookie(res, value.refreshToken, value.refreshExpiresIn);
   return value;
 };
 
 /** Sign-in, sign-up and password routes are limited per client address (AUTH_RATE_LIMIT/min). */
-const SENSITIVE = {
+export const SENSITIVE = {
   default: { limit: Number(process.env.AUTH_RATE_LIMIT ?? 10), ttl: 60_000 },
 };
 
