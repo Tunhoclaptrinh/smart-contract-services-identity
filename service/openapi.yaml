@@ -357,6 +357,191 @@ paths:
             $ref: "#/components/responses/Problem",
             description: "DEMO_LOGIN_DISABLED",
           }
+  /auth/providers:
+    get:
+      tags: [session]
+      summary: Enabled OAuth2/OIDC SSO providers (`github`, `google`)
+      security: []
+      responses:
+        "200":
+          description: Enabled providers list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          providers:
+                            type: array
+                            items: { enum: [github, google] }
+  /auth/oauth/{provider}/start:
+    get:
+      tags: [session]
+      summary: Start OAuth2 Authorization Code + PKCE flow (`302` to provider)
+      security: []
+      parameters:
+        - {
+            name: provider,
+            in: path,
+            required: true,
+            schema: { enum: [github, google] },
+          }
+        - {
+            name: returnTo,
+            in: query,
+            required: false,
+            schema: { type: string, maxLength: 500 },
+          }
+      responses:
+        "302":
+          description: Redirect to provider authorization page with state and PKCE challenge
+        "400":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "INVALID_RETURN_TO",
+          }
+        "404":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "PROVIDER_DISABLED",
+          }
+        "429":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "TOO_MANY_REQUESTS",
+          }
+  /auth/oauth/{provider}/callback:
+    get:
+      tags: [session]
+      summary: Handle OAuth provider callback, exchange code with PKCE verifier, redirect to web with one-time code
+      security: []
+      parameters:
+        - {
+            name: provider,
+            in: path,
+            required: true,
+            schema: { enum: [github, google] },
+          }
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        "302":
+          description: Redirect to web `/auth/callback?code=...&returnTo=...` or `?linked=...&returnTo=...`
+        "400":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "INVALID_OAUTH_STATE, INVALID_OAUTH_CODE",
+          }
+        "401":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "OAUTH_EXCHANGE_FAILED, OAUTH_PROFILE_FAILED",
+          }
+        "404":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "PROVIDER_DISABLED, SIGNUP_DISABLED",
+          }
+        "409":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "OAUTH_ALREADY_LINKED",
+          }
+        "422":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "OAUTH_EMAIL_UNVERIFIED",
+          }
+  /auth/oauth/exchange:
+    post:
+      tags: [session]
+      summary: Exchange one-time OAuth callback code for RS256 access token and rotating refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "INVALID_OR_EXPIRED_TOKEN",
+          }
+        "429":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "TOO_MANY_REQUESTS",
+          }
+  /auth/oauth/links:
+    get:
+      tags: [session]
+      summary: Linked external providers and password status for the signed-in account
+      responses:
+        "200":
+          description: "`{ hasPassword, links: [{ provider, email, displayName, linkedAt }] }`"
+        "401": { $ref: "#/components/responses/Problem" }
+  /auth/oauth/link/{provider}:
+    post:
+      tags: [session]
+      summary: Begin linking an OAuth provider to the signed-in account
+      parameters:
+        - {
+            name: provider,
+            in: path,
+            required: true,
+            schema: { enum: [github, google] },
+          }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                returnTo: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: "`{ authorizeUrl, state }`" }
+        "400":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "INVALID_RETURN_TO",
+          }
+        "404":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "PROVIDER_DISABLED",
+          }
+    delete:
+      tags: [session]
+      summary: Unlink an OAuth provider from the signed-in account
+      parameters:
+        - {
+            name: provider,
+            in: path,
+            required: true,
+            schema: { enum: [github, google] },
+          }
+      responses:
+        "200": { description: "`{ unlinked: true, provider }`" }
+        "404":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "PROVIDER_DISABLED, OAUTH_LINK_NOT_FOUND",
+          }
+        "409":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "CANNOT_UNLINK_LAST_AUTH",
+          }
   /.well-known/jwks.json:
     get:
       tags: [keys]

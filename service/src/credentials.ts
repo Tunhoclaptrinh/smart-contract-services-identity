@@ -103,7 +103,7 @@ export function refreshRow(
   };
 }
 
-export type OneTimePurpose = "PASSWORD_RESET" | "INVITATION";
+export type OneTimePurpose = "PASSWORD_RESET" | "INVITATION" | "OAUTH_EXCHANGE";
 
 export function oneTimeRow(
   user: RecordEntity,
