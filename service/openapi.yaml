@@ -21,7 +21,138 @@ tags:
   - name: password
   - name: invitation
   - name: keys
+  - name: permissions
 paths:
+  /permissions:
+    get:
+      tags: [permissions]
+      summary: Read the current matrix (compatibility endpoint)
+      description: Requires permissions:read. Runtime overrides are included.
+      responses:
+    PermissionMatrix:
+      description: Current validated matrix and monotonically increasing revision number
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - properties:
+                  { data: { $ref: "#/components/schemas/PermissionMatrix" } }
+        "200": { $ref: "#/components/responses/PermissionMatrix" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /permissions/effective:
+    get:
+      tags: [permissions]
+      summary: Read current matrix for signed-in UI and service permission checks
+      description: Any authenticated active account; grants in an older token are not authoritative.
+      responses:
+        "200": { $ref: "#/components/responses/PermissionMatrix" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /permissions/matrix:
+    get:
+      tags: [permissions]
+      summary: Read the administrative matrix
+      description: Requires SYSTEM_ADMIN and administration:update.
+      responses:
+        "200": { $ref: "#/components/responses/PermissionMatrix" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /permissions/matrix/history:
+    get:
+      tags: [permissions]
+      summary: Read immutable permission revisions, newest first
+      description: Requires SYSTEM_ADMIN and administration:update. Does not return full historical matrices.
+      responses:
+        "200":
+          description: Revision history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          { $ref: "#/components/schemas/PermissionRevision" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /permissions/matrix/{role}/{permissionKey}:
+    put:
+      tags: [permissions]
+      summary: Update one role-permission scope and apply it without restarting
+      description: >
+        SYSTEM_ADMIN with administration:update only. Scope none removes a grant. Every change
+        requires a reason and expected matrix version. The transaction records a revision, a
+        hash-chain audit entry and permissions.changed in the outbox. SYSTEM_ADMIN administration
+        grants cannot be removed or narrowed; callers cannot elevate their own role; scopes must
+        fit the role maxScope. Permissions are checked from the current matrix, not token claims.
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Role" }
+        - name: permissionKey
+          in: path
+          required: true
+          schema: { type: string, example: "contracts:read" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, reason, version]
+              properties:
+                scope: { enum: [none, own, assigned, org, all] }
+                reason:
+                  { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+                version: { type: integer, minimum: 0 }
+      responses:
+        "200": { $ref: "#/components/responses/PermissionMatrix" }
+        "400":
+          description: INVALID_ROLE, INVALID_PERMISSION_KEY, INVALID_SCOPE, MAX_SCOPE_EXCEEDED, REASON_REQUIRED, INVALID_VERSION or DTO validation error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403":
+          description: PERMISSION_DENIED or SELF_ESCALATION_FORBIDDEN
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: VERSION_CONFLICT or LAST_SYSTEM_ADMIN_PROTECTED
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /permissions/matrix/reset:
+    post:
+      tags: [permissions]
+      summary: Reset grants to the validated defaults as a new revision
+      description: >
+        Requires SYSTEM_ADMIN with administration:update. Applies the same protection and
+        self-escalation checks to every changed cell, preventing reset as an escalation bypass.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, version]
+              properties:
+                reason:
+                  { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+                version: { type: integer, minimum: 0 }
+      responses:
+        "201": { $ref: "#/components/responses/PermissionMatrix" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /auth/login:
     post:
       tags: [session]
@@ -587,6 +718,61 @@ components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   schemas:
+    PermissionScope:
+      type: string
+      enum: [own, assigned, org, all]
+    PermissionMatrix:
+      type: object
+      required: [roles, modules, maxScope, version]
+      properties:
+        version: { type: integer, minimum: 0 }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        maxScope:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/PermissionScope" }
+        recordScopes: { type: object }
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, permissions]
+            properties:
+              key: { type: string }
+              permissions:
+                type: array
+                items:
+                  type: object
+                  required: [key, grants]
+                  properties:
+                    key: { type: string }
+                    grants:
+                      type: object
+                      additionalProperties:
+                        { $ref: "#/components/schemas/PermissionScope" }
+    PermissionRevision:
+      type: object
+      required:
+        [id, version, createdAt, updatedAt, actorId, actorRole, reason, changes]
+      properties:
+        id: { type: string }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        actorId: { type: string }
+        actorRole: { $ref: "#/components/schemas/Role" }
+        reason: { type: string }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [role, permissionKey, before, after]
+            properties:
+              role: { $ref: "#/components/schemas/Role" }
+              permissionKey: { type: string }
+              before: { enum: [none, own, assigned, org, all] }
+              after: { enum: [none, own, assigned, org, all] }
     Envelope:
       type: object
       properties:
