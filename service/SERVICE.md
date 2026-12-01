@@ -205,3 +205,50 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 - Mời thành viên thay cho việc quản trị đặt sẵn mật khẩu: người dùng tự chọn mật khẩu, quản trị không
   biết mật khẩu của ai.
 - DTO cho mọi body, lỗi RFC 9457 có `errors[]` theo trường.
+
+## Quản trị ma trận quyền lúc chạy (P3)
+
+Controller dùng chassis `PermissionsController`; identity là service chủ (SERVICE_NAME=identity),
+không cần bản sao controller hoặc cơ chế lưu riêng trong service. `permission-versions` sở hữu bởi
+identity: id, version, createdAt, updatedAt, matrix, actorId, actorRole, reason, changes. Không khai
+báo CRUD chung để tránh bỏ qua chốt an toàn. Chassis bootstrap nạp revision trước listen, đồng bộ
+các instance từ cùng kho và gửi snapshot qua bus. Tên quyền mặc định nằm trong contracts/permissions.json.
+
+| Phương thức, đường dẫn | Quyền | Lỗi nghiệp vụ |
+| --- | --- | --- |
+| GET `/permissions` | permissions:read | 403 PERMISSION_DENIED |
+| GET `/permissions/effective` | phiên hợp lệ | 401 INVALID_SESSION |
+| GET `/permissions/matrix` | SYSTEM_ADMIN + administration:update | 403 |
+| GET `/permissions/matrix/history` | SYSTEM_ADMIN + administration:update | 403 |
+| PUT `/permissions/matrix/{role}/{permissionKey}` | SYSTEM_ADMIN + administration:update | 400 MAX_SCOPE_EXCEEDED; 403 SELF_ESCALATION_FORBIDDEN; 409 LAST_SYSTEM_ADMIN_PROTECTED / VERSION_CONFLICT |
+| POST `/permissions/matrix/reset` | SYSTEM_ADMIN + administration:update | các chốt an toàn như PUT; 409 VERSION_CONFLICT |
+
+Body PUT có scope (none/own/assigned/org/all), reason bắt buộc, version hiện hành; reset có reason
+và version. Mỗi ô đổi ghi đầy đủ actorId/actorRole, vai trò đích, permissionKey, before/after, reason,
+matrixVersion trong audit hash-chain cùng giao dịch với revision và outbox. Reset kiểm từng ô,
+không thể dùng để tự nâng quyền. Không thu hẹp administration của SYSTEM_ADMIN vì thay đổi grant
+vai trò đồng thời ảnh hưởng quản trị cuối cùng. `maxScope` không sửa được qua endpoint chỉnh ô.
+
+```mermaid
+sequenceDiagram
+  participant W as Web SYSTEM_ADMIN
+  participant I as PermissionsController
+  participant R as Repository identity
+  participant B as Bus
+  participant S as Service
+  W->>I: PUT scope + reason + version
+  I->>I: AuthGuard + RolesGuard + bảo vệ quyền
+  I->>R: transact revision + audit + outbox
+  I->>I: reloadPermissions
+  I-->>W: matrix phiên bản mới
+  R->>B: permissions.changed (relay)
+  B->>S: snapshot (persist replica + reload)
+  S->>B: permissions.sync_requested khi khởi động mới
+  B->>I: yêu cầu snapshot hiện hành
+  I->>B: permissions.changed
+```
+
+OpenAPI mô tả đầy đủ snapshot, lịch sử và mã lỗi. Không có biến môi trường mới. BUS_URL bật relay
+và đồng bộ Node; Python decision dùng GET effective với token caller. Gateway hiện định tuyến
+/permissions về identity nên không cần thay routes. Triển khai chassis tới service Node theo quy trình
+được duyệt để mọi replica cùng hiểu version/maxScope.
