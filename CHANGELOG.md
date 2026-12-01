@@ -2,6 +2,7 @@
 
 Mỗi bước dựng phần nền ghi một mục; mới nhất ở trên.
 
+- **ci, docs: require all ten E2E steps and record the aligned signing run** — job stack chạy `scripts/e2e.mjs --require-steps 1..10` (trước đó chỉ 1–5 và 10); `docs/E2E_KET_QUA.md` ghi lần chạy 10/10 sau khi signing khớp contract, các lỗi đã sửa và khoản nợ còn lại (`/package` của contract thiếu `ruleSet` và tên tổ chức thật)
 - **ci, docs(base): add seed scripts, automated E2E runner, and E2E findings report** — commit `scripts/seed-demo.mjs` và `scripts/seed-datapack.mjs` kèm hướng dẫn ở `docs/HE_THONG.md` §6.1; thêm `scripts/e2e.mjs` kiểm tích hợp đầu–cuối qua gateway (`identity` → `contract` → `signing` → `execution` → `audit`), gắn vào job `stack` của `.github/workflows/ci.yml` kèm lưu artifact `e2e-results`, và ghi chi tiết kết quả cùng lệch hợp đồng liên service tại `docs/E2E_KET_QUA.md`
 - **docs(base): append P4 money audit findings for contract, execution, and payment** — bổ sung vào `docs/RA_SOAT_TIEN.md` kết quả rà soát `btl-backend-contract` (`origin/main`), `btl-backend-execution` (`origin/feat/execution-openapi`), và `btl-backend-payment` (`origin/feat/payment-orders`) kèm gợi ý dùng `money.ts`
 - **docs(base): add money and record-permission audit baseline for execution and payment** — thêm `docs/RA_SOAT_TIEN.md` ghi nhận hiện trạng khung mẫu ở `btl-backend-execution` và `btl-backend-payment` cùng hướng dẫn áp dụng `money.ts` (`parseVnd`, `addVnd`, `multiplyVndByPercent`, `formatVnd`) và trường sở hữu bản ghi (`organizationId`, `createdBy`, `members`) khi chuyển mã nghiệp vụ

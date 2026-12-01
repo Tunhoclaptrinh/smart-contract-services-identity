@@ -8,53 +8,41 @@ Script kiểm: `node scripts/e2e.mjs` và bộ Postman `folder E2E` trong `postm
 
 ## 1. Bảng kết quả từng bước
 
-*(Dẫn số liệu từ lần chạy `node scripts/e2e.mjs` trên mã hợp đồng vừa tạo `B010-2026-0010` và `B010-2026-0011`.)*
+Lần chạy sau khi signing khớp với contract (signing#10), hợp đồng `B010-2026-0015`.
 
-| Bước | Tên bước | Service chính | Trạng thái | HTTP | `requestId` | Ghi chú / kết quả |
+| Bước | Tên bước | Service chính | Trạng thái | HTTP | `requestId` | Ghi chú |
 | --- | --- | --- | --- | ---: | --- | --- |
-| 1 | Đăng nhập `owner@novaan.vn`, `controller@novaan.vn`, `supplier@phuminh.vn`, `auditor@scw.vn` | `identity` | **PASS** | `200` | `fb807d29-33ee-4b69-92c2-cdc99c2de05d` | JWT RS256 hợp lệ qua gateway |
-| 2 | Lấy template (`GET /templates`) & tạo hợp đồng nháp (`POST /contracts`) | `contract` | **PASS** | `201` | `17937d18-9813-4559-92cb-73ad7c33c8a7` | Tạo `B010-2026-0010` (`DRAFT`, 4 mốc) |
-| 3 | Sửa mốc (`PUT /contracts/:id/milestones`) | `contract` | **PASS** | `200` | `bb18b8dd-d8ff-4ba3-81dd-3a2722dbc67d` | `version=2`, `state=DRAFT` |
-| 4 | Cập nhật thành viên & phân công (`PUT /contracts/:id/members`) | `contract` | **PASS** | `200` | `38313f8e-9266-4c99-88a2-d08b64b82594` | `version=3`, `members=3` |
-| 5 | Gửi rà soát (`SUBMIT_REVIEW`) → NCC `CONFIRM` → Mua `CONFIRM` | `contract` | **PASS** | `200` | `196f9db9-5f4d-4a43-8921-dce3d90bc73c` | Chuyển đủ vòng đời tới `AGREED` |
-| 6 | Sinh PDF hợp đồng trong signing (`POST /signing-sessions/contracts/:id/document`) | `signing` ↔ `contract` | **FAIL** | `404` | `c14db0bf-c8a5-42d0-abce-256c6d4de696` | `Cannot GET /api/v1/contracts/B010-2026-0010/signing-setup` |
-| 7 | Khởi tạo phiên ký (`POST /signing-sessions`) | `signing` ↔ `contract` | **FAIL** | `400` | `874c403c-0401-4c9d-a7f5-298ed6838860` | `UNKNOWN_FIELD:sagaId`, `action: INVALID_OPTION`, `version: INVALID_NUMBER` |
-| 8 | Hai bên ký bước 1 & 2 → `ACTIVE` | `signing` | **SKIP** | — | — | Bị chặn do bước 7 chưa tạo được phiên ký |
-| 9 | `execution` nhận gói `SCW_CONTRACT_PACKAGE_V1` (`GET /executions/:id`) | `execution` | **SKIP** | — | — | Bị chặn do hợp đồng chưa chuyển `ACTIVE` từ `signing` |
-| 10 | Nhật ký kiểm toán có mục mới & `GET /audit/verify` xác nhận chuỗi băm | `audit` | **PASS** | `200` | `d6f56496-b124-4b7e-a597-45495073c21a` | `7/7` chuỗi `ok: true` sau khi chờ outbox xả về RabbitMQ |
+| 1 | Đăng nhập bên mua, kiểm soát viên, bên cung cấp, kiểm toán | `identity` | **PASS** | `200` | `a2cae8a8-de63-470d-a71f-eaed6fd28f07` | JWT RS256 hợp lệ qua gateway |
+| 2 | Lấy template và tạo hợp đồng nháp | `contract` | **PASS** | `201` | `6cd3fd08-5331-4f13-8fad-731d3afb63c5` | `DRAFT`, 4 mốc |
+| 3 | Sửa mốc | `contract` | **PASS** | `200` | `4ae7630b-da6f-41b4-8212-c96130d5f25c` | `version=2` |
+| 4 | Cập nhật thành viên và phân công | `contract` | **PASS** | `200` | `db97037a-ae7c-4b7d-b156-d63bb71af58a` | `version=3`, 3 thành viên |
+| 5 | Gửi rà soát, hai bên xác nhận | `contract` | **PASS** | `200` | `bebc1edd-bb9f-4818-adb7-eabe6d304453` | `AGREED` |
+| 6 | Tạo tài liệu PDF hợp đồng | `signing` | **PASS** | `201` | `75774dac-b9c7-442f-a78e-80545b376cfd` | có `documentId` |
+| 7 | Mở phiên ký | `signing` | **PASS** | `201` | `26606444-354c-408f-b604-50c8c19fd8c7` | `IN_PROGRESS` |
+| 8 | Hai bên ký, hợp đồng `ACTIVE` | `signing` | **PASS** | `200` | `eca00b3c-dd11-4e48-96ba-1d25d5af00dd` | `contractState=ACTIVE` |
+| 9 | Execution nhận gói `SCW_CONTRACT_PACKAGE_V1` | `execution` | **PASS** | `200` | `1a385050-4ad7-47d3-a8bf-438fcd2a2bad` | 4 mốc |
+| 10 | Nhật ký có mục từ 5 nguồn, chuỗi băm hợp lệ | `audit` | **PASS** | `200` | `401be3c9-af21-41cb-8f69-f794840b4033` | 7/7 chuỗi hợp lệ |
+
+Lần chạy đầu (trước khi sửa) gãy ở bước 6 và 7, bước 8 và 9 bị bỏ qua; nguyên nhân ở mục 2.
 
 ---
 
-## 2. Chi tiết các lỗi gãy & chênh lệch hợp đồng liên service (để TV1 giao TV2/TV3/TV4)
+## 2. Các lỗi đã gặp và cách xử lý
 
-### 2.1. Bước 6 — Thiếu endpoint `/contracts/:id/signing-setup` giữa `signing` và `contract`
-- **Service liên quan**: `btl-backend-signing` (TV3) gọi sang `btl-backend-contract` (TV2).
-- **`requestId`**: `c14db0bf-c8a5-42d0-abce-256c6d4de696` (`HTTP 404 Not Found`).
-- **Thông báo lỗi trả về**:
-  `Cannot GET /api/v1/contracts/B010-2026-0010/signing-setup`
-- **Nguyên nhân**:
-  - `btl-backend-signing/service/src/signing.service.ts:266-271` (`fetchSetup`) gọi `GET /contracts/:contractId/signing-setup` sang `CONTRACT_URL`.
-  - `btl-backend-contract/service/openapi.yaml` và `ContractsController` chỉ cung cấp `GET /contracts/:id` và `GET /contracts/:id/package` (không có `/contracts/:id/signing-setup`).
-- **Đề xuất sửa**:
-  - **Phương án 1 (sửa ở `contract` — TV2)**: bổ sung `GET /contracts/:id/signing-setup` trả `{ title, status, documentId, signers, snapshot }` ghép với `package` của hợp đồng (đối chiếu đúng `ContractSigningSetup` mà `signing` mong đợi).
-  - **Phương án 2 (sửa ở `signing` — TV3)**: đọc trực tiếp `GET /contracts/:id` + `GET /contracts/:id/package` để lấy trạng thái, `signers`, và `snapshot`.
+### 2.1. Bước 6: thiếu endpoint `/contracts/:id/signing-setup` (đã sửa ở signing#10)
 
-### 2.2. Bước 7 — Lệch payload/action chuyển trạng thái khi `signing` khóa hợp đồng trên `contract`
-- **Service liên quan**: `btl-backend-signing` (TV3) gọi `POST /contracts/:id/transitions` sang `btl-backend-contract` (TV2).
-- **`requestId`**: `874c403c-0401-4c9d-a7f5-298ed6838860` (`HTTP 400 Bad Request`).
-- **Chi tiết RFC 9457 (`errors[]`) từ `contract`**:
-  - `code`: `"UNKNOWN_FIELD:sagaId"`
-  - `errors`: `[{ field: "sagaId", code: "UNKNOWN_FIELD" }, { field: "action", code: "INVALID_OPTION" }, { field: "version", code: "INVALID_NUMBER" }]`
-- **Nguyên nhân**:
-  - `btl-backend-signing/service/src/signing.service.ts:246-264, 348-353` (`transitionContract`) gửi `{ action: "START_SIGNING" | "COMPENSATE_SIGNING" | "ACTIVATE", sagaId }` tới `POST /contracts/:id/transitions` và đọc lại `locked.snapshot` / `locked.signing` từ response.
-  - `btl-backend-contract/service/src/contracts/dto.ts:204-209` (`TransitionDto`, `forbidNonWhitelisted: true`) yêu cầu `action` thuộc `["SUBMIT_REVIEW", "REQUEST_CHANGES", "CONFIRM", "CANCEL", "LOCK", "UNLOCK", "ACTIVATE"]` và bắt buộc `version: number`, từ chối `sagaId` (`UNKNOWN_FIELD`). Ngoài ra response của `POST /contracts/:id/transitions` trả `Contract` view chứ không trả `{ snapshot, signing }`.
-- **Đề xuất sửa (ở `signing` — TV3)**:
-  1. Đọc hợp đồng (`GET /contracts/:id`) để lấy `version` hiện tại và gọi `GET /contracts/:id/package` để lấy `snapshot` (`ContractPackageV1` terms).
-  2. Khi gọi `POST /contracts/:id/transitions`: ánh xạ action đúng hợp đồng của `contract` (`LOCK`, `UNLOCK`, `ACTIVATE`), truyền `version` hiện tại thay cho `sagaId` trong body (giữ `sagaId` ở header `Idempotency-Key` hoặc metadata nội bộ).
+`signing` gọi `GET /contracts/:id/signing-setup` sang `contract`, nhưng `contract` chỉ có `GET /contracts/:id` và `GET /contracts/:id/package`, nên bước 6 trả `404`. Đã sửa ở phía `signing`: đọc hai endpoint có thật rồi tự dựng thông tin ký (`title`, `status`, `documentId`, `signers`, `snapshot`).
 
-### 2.3. Rà soát trước cho Bước 9 & Bước 10 (sau khi mở thông ký)
-1. **Bước 9 (`signing` phát `contract.activated` → `execution` `ContractPackageDto`)**:
-   - `btl-backend-execution/service/src/executions/contract-imports.service.ts:29` chạy `validateSync(pkg, { whitelist: true, forbidNonWhitelisted: true })` trên `ContractPackageDto` (`contract-package.dto.ts`).
-   - Theo `btl-backend-contract/service/openapi.yaml:701-755`, `GET /contracts/:id/package` trả thêm các trường `paymentTermDays`, `latePaymentRatePct` trong `contract` và `name` trong từng `milestone`, đồng thời `parties.{buyer,supplier}` mới chỉ có `{ id }` (thiếu `name`) và chưa có `ruleSet`. Khi `signing` đóng gói `SCW_CONTRACT_PACKAGE_V1`, cần lọc đúng schema `contract-package.v1.json` và điền đủ `parties.{buyer,supplier}.name` + `ruleSet` để consumer `execution` không ném `PACKAGE_INVALID` vào DLQ.
-2. **Bước 10 (`audit` xác minh chuỗi băm ngay sau loạt request nhanh)**:
-   - Khi chạy Postman tốc độ nhanh (<1.5s ngay sau 4 lần `POST /auth/login` liên tiếp), `GET /audit/verify` ghi nhận thoáng qua `identity: ok=false` do `OutboxRelay` chưa xả hết `audit.entry` lên `audit.all`; sau ~3s toàn bộ `7/7` chuỗi băm (`identity`, `contract`, `signing`, `execution`, `decision`, `payment`, `audit`) đều hợp lệ (`ok: true`, `unsealed: 0`).
+### 2.2. Bước 7: lệch action và payload khi khoá hợp đồng (đã sửa ở signing#10)
+
+`signing` gửi `START_SIGNING`, `COMPENSATE_SIGNING`, `ACTIVATE` kèm `sagaId` và không có `version`; `contract` chỉ nhận `LOCK`, `UNLOCK`, `ACTIVATE`, bắt buộc `version` và từ chối trường lạ (`400`). Đã sửa ở phía `signing`: ánh xạ `START_SIGNING` thành `LOCK`, `COMPENSATE_SIGNING` thành `UNLOCK`; đọc `version` hiện tại trước khi chuyển; `sagaId` chỉ còn trong `Idempotency-Key`; gặp `409 VERSION_CONFLICT` thì đọc lại và thử lại một lần.
+
+### 2.3. Còn nợ: gói hợp đồng của `contract` thiếu dữ liệu thật
+
+`GET /contracts/:id/package` của `contract` hiện chưa trả tên tổ chức của hai bên (`parties.*.name`) và chưa trả `ruleSet`, lại kèm các trường ngoài lược đồ (`paymentTermDays`, `latePaymentRatePct`, `milestone.name`). Để luồng chạy được, `signing` đang bù: lấy mã tổ chức làm tên, đặt `ruleSet` mặc định `{ id: "default", version: "1.0.0" }` và lọc bỏ các trường ngoài lược đồ.
+
+Hệ quả: `decision` chấm theo bộ luật thật (ví dụ `R_SERVICE_STD`) sẽ không khớp `ruleSet: default`. Việc cần làm ở `contract`: trả `ruleSet` và tên tổ chức thật trong `/package`, rồi `signing` bỏ phần bù.
+
+### 2.4. Bước 10: kiểm chuỗi băm ngay sau loạt yêu cầu nhanh
+
+Nếu gọi `GET /audit/verify` trong khoảng 1,5 giây sau nhiều lần đăng nhập liên tiếp, chuỗi `identity` có thể báo `ok: false` thoáng qua vì outbox chưa xả hết `audit.entry` lên `audit.all`. Sau khoảng 3 giây cả 7 chuỗi đều `ok: true`. Script `e2e.mjs` chờ xả trước khi kiểm.
