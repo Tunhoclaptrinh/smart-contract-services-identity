@@ -652,6 +652,65 @@ paths:
             $ref: "#/components/responses/Problem",
             description: "CANNOT_UNLINK_LAST_AUTH",
           }
+  /directory/people:
+    get:
+      tags: [directory]
+      summary: People a contract drafter can name as members or signers
+      description: >-
+        The active accounts of the caller's own company, or of a supplier company given by
+        `organizationId` (as CodeCash's upload form listed buyer and supplier signers). Other
+        buyers, the platform and unknown companies are the same 404, so the route does not list
+        who works where. `search` matches the name or email, without accents or case.
+      x-permission: contracts:draft-write
+      parameters:
+        - name: organizationId
+          in: query
+          required: false
+          description: A supplier company; default the caller's own.
+          schema: { type: string, maxLength: 60, example: S015 }
+        - name: search
+          in: query
+          required: false
+          description: Words that must all appear in the name or email.
+          schema: { type: string, maxLength: 100, example: finance@novaan.vn }
+      responses:
+        "200":
+          description: The company and its people, by name
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/DirectoryPeople" }
+              example:
+                success: true
+                data:
+                  organization:
+                    { id: S015, name: Phú Minh Technology JSC, kind: SUPPLIER }
+                  items:
+                    - userId: u-supplier
+                      name: Phú Minh
+                      email: supplier@phuminh.vn
+                      role: SUPPLIER
+                      title: ""
+                  total: 1
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "AUTHENTICATION_REQUIRED",
+          }
+        "403":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "PERMISSION_DENIED (needs contracts:draft-write)",
+          }
+        "404":
+          {
+            $ref: "#/components/responses/Problem",
+            description: "ORGANIZATION_NOT_FOUND: unknown, another buyer or the platform",
+          }
   /.well-known/jwks.json:
     get:
       tags: [keys]
@@ -830,6 +889,29 @@ components:
             displayName: { type: string, maxLength: 250 }
             email: { type: string, format: email, maxLength: 254 }
             password: { $ref: "#/components/schemas/Password" }
+    DirectoryPeople:
+      type: object
+      required: [organization, items, total]
+      properties:
+        organization:
+          type: object
+          required: [id, name, kind]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            kind: { enum: [BUYER, SUPPLIER] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [userId, name, email, role, title]
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              email: { type: string, format: email }
+              role: { $ref: "#/components/schemas/Role" }
+              title: { type: string }
+        total: { type: integer, minimum: 0 }
     Actor:
       type: object
       properties:

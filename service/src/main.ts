@@ -12,6 +12,7 @@ import {
 } from "@sc/nest-common";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthController, AuthGuard, AuthService, JwksController } from "./auth";
+import { DirectoryController, DirectoryService } from "./directory";
 import { OAuthController, OAuthService } from "./oauth";
 import { ClientThrottlerGuard } from "./throttle";
 
@@ -29,6 +30,7 @@ import { ClientThrottlerGuard } from "./throttle";
     HealthController,
     AuthController,
     OAuthController,
+    DirectoryController,
     JwksController,
     BaseController,
     PermissionsController,
@@ -39,6 +41,7 @@ import { ClientThrottlerGuard } from "./throttle";
     BaseService,
     AuthService,
     OAuthService,
+    DirectoryService,
     // Order matters: limits first, then the token sets req.user, then permissions are checked.
     { provide: APP_GUARD, useClass: ClientThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
