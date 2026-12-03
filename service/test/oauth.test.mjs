@@ -212,6 +212,15 @@ async function completeOAuthCallback(
   );
 }
 
+/** A refusal on a browser-facing OAuth route: back to the web's callback page with its code. */
+function refusedWith(res) {
+  assert.equal(res.status, 302);
+  const location = new URL(res.headers.get("location"));
+  assert.equal(location.origin, "http://127.0.0.1:5173");
+  assert.equal(location.pathname, "/auth/callback");
+  return location.searchParams.get("error");
+}
+
 async function exchangeSession(callbackRes, ip = "198.51.100.1") {
   assert.equal(callbackRes.status, 302);
   const location = new URL(callbackRes.headers.get("location"));
@@ -242,8 +251,7 @@ test("disabled providers report empty list and return 404 PROVIDER_DISABLED", as
     "/auth/oauth/google/callback?code=x&state=y",
   ]) {
     const res = await fetch(`${disabledUrl}${path}`, { redirect: "manual" });
-    assert.equal(res.status, 404);
-    assert.equal((await res.json()).code, "PROVIDER_DISABLED");
+    assert.equal(refusedWith(res), "PROVIDER_DISABLED");
   }
 });
 
@@ -357,8 +365,7 @@ test("unverified email returns 422 OAUTH_EMAIL_UNVERIFIED for GitHub and Google"
       },
       `198.51.100.2${provider.length}`,
     );
-    assert.equal(cbRes.status, 422);
-    assert.equal((await cbRes.json()).code, "OAUTH_EMAIL_UNVERIFIED");
+    assert.equal(refusedWith(cbRes), "OAUTH_EMAIL_UNVERIFIED");
   }
 });
 
@@ -373,8 +380,7 @@ test("wrong, replayed, expired state and malicious returnTo are rejected", async
       `${baseUrl}/auth/oauth/github/start?returnTo=${encodeURIComponent(badReturn)}`,
       { redirect: "manual", headers: { "x-forwarded-for": "198.51.100.31" } },
     );
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).code, "INVALID_RETURN_TO");
+    assert.equal(refusedWith(res), "INVALID_RETURN_TO");
   }
 
   // Wrong state.
@@ -382,8 +388,7 @@ test("wrong, replayed, expired state and malicious returnTo are rejected", async
     `${baseUrl}/auth/oauth/github/callback?code=any&state=not-a-valid-state-token`,
     { redirect: "manual", headers: { "x-forwarded-for": "198.51.100.32" } },
   );
-  assert.equal(wrongState.status, 400);
-  assert.equal((await wrongState.json()).code, "INVALID_OAUTH_STATE");
+  assert.equal(refusedWith(wrongState), "INVALID_OAUTH_STATE");
 
   // Single-use state replay fails on second attempt.
   const startRes = await fetch(`${baseUrl}/auth/oauth/github/start`, {
@@ -409,8 +414,7 @@ test("wrong, replayed, expired state and malicious returnTo are rejected", async
     `${baseUrl}/auth/oauth/github/callback?code=another&state=${encodeURIComponent(stateParam)}`,
     { redirect: "manual", headers: { "x-forwarded-for": "198.51.100.33" } },
   );
-  assert.equal(cbReplay.status, 400);
-  assert.equal((await cbReplay.json()).code, "INVALID_OAUTH_STATE");
+  assert.equal(refusedWith(cbReplay), "INVALID_OAUTH_STATE");
 
   // Expired state is rejected immediately.
   const expDir = mkdtempSync(join(tmpdir(), "identity-oauth-exp-"));
@@ -438,6 +442,21 @@ test("wrong, replayed, expired state and malicious returnTo are rejected", async
   } finally {
     rmSync(expDir, { recursive: true, force: true });
   }
+});
+
+test("a refusal on the provider's page goes back to the web as OAUTH_ACCESS_DENIED", async () => {
+  const startRes = await fetch(`${baseUrl}/auth/oauth/github/start`, {
+    redirect: "manual",
+    headers: { "x-forwarded-for": "198.51.100.41" },
+  });
+  const state = new URL(startRes.headers.get("location")).searchParams.get(
+    "state",
+  );
+  const denied = await fetch(
+    `${baseUrl}/auth/oauth/github/callback?error=access_denied&state=${encodeURIComponent(state)}`,
+    { redirect: "manual", headers: { "x-forwarded-for": "198.51.100.41" } },
+  );
+  assert.equal(refusedWith(denied), "OAUTH_ACCESS_DENIED");
 });
 
 test("linking and unlinking providers prevents removing last auth method without password and writes audit", async () => {

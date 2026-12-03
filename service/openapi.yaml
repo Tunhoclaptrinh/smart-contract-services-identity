@@ -528,17 +528,10 @@ paths:
           }
       responses:
         "302":
-          description: Redirect to provider authorization page with state and PKCE challenge
-        "400":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "INVALID_RETURN_TO",
-          }
-        "404":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "PROVIDER_DISABLED",
-          }
+          description: >-
+            Redirect to the provider authorization page with state and PKCE challenge. The browser
+            reaches this route by navigation, so a refusal is also a 302, to the web's
+            `/auth/callback?error=<CODE>` (INVALID_RETURN_TO, PROVIDER_DISABLED).
         "429":
           {
             $ref: "#/components/responses/Problem",
@@ -558,34 +551,20 @@ paths:
           }
         - { name: code, in: query, required: true, schema: { type: string } }
         - { name: state, in: query, required: true, schema: { type: string } }
+        - {
+            name: error,
+            in: query,
+            required: false,
+            description: "Set by the provider when the person refused (access_denied)",
+            schema: { type: string },
+          }
       responses:
         "302":
-          description: Redirect to web `/auth/callback?code=...&returnTo=...` or `?linked=...&returnTo=...`
-        "400":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "INVALID_OAUTH_STATE, INVALID_OAUTH_CODE",
-          }
-        "401":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "OAUTH_EXCHANGE_FAILED, OAUTH_PROFILE_FAILED",
-          }
-        "404":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "PROVIDER_DISABLED, SIGNUP_DISABLED",
-          }
-        "409":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "OAUTH_ALREADY_LINKED",
-          }
-        "422":
-          {
-            $ref: "#/components/responses/Problem",
-            description: "OAUTH_EMAIL_UNVERIFIED",
-          }
+          description: >-
+            Redirect to web `/auth/callback?code=...&returnTo=...` or `?linked=...&returnTo=...`.
+            A refusal also redirects, to `/auth/callback?error=<CODE>`: OAUTH_ACCESS_DENIED,
+            INVALID_OAUTH_STATE, INVALID_OAUTH_CODE, OAUTH_EXCHANGE_FAILED, OAUTH_PROFILE_FAILED,
+            PROVIDER_DISABLED, SIGNUP_DISABLED, OAUTH_ALREADY_LINKED, OAUTH_EMAIL_UNVERIFIED.
   /auth/oauth/exchange:
     post:
       tags: [session]

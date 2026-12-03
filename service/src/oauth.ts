@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
@@ -652,6 +653,35 @@ export class OAuthService {
   }
 }
 
+/** The business code of a refusal (`BadRequestException("INVALID_OAUTH_STATE")`); null for 5xx. */
+export function refusalCode(error: unknown): string | null {
+  if (!(error instanceof HttpException) || error.getStatus() >= 500)
+    return null;
+  const body = error.getResponse();
+  const message =
+    typeof body === "string" ? body : (body as { message?: unknown }).message;
+  return typeof message === "string" && /^[A-Z][A-Z0-9_]*$/.test(message)
+    ? message
+    : null;
+}
+
+/**
+ * Start and callback are reached by browser navigation, not by the web's API client: a refusal
+ * goes back to the web's sign-in callback page with its code (`/auth/callback?error=<CODE>`),
+ * which explains it and offers the way back, instead of leaving the person on a JSON body.
+ */
+async function toBrowser(res: RedirectResponse, run: () => Promise<string>) {
+  let target: string;
+  try {
+    target = await run();
+  } catch (error) {
+    const code = refusalCode(error);
+    if (!code) throw error;
+    target = webLink(`/auth/callback?${new URLSearchParams({ error: code })}`);
+  }
+  res.redirect(302, target);
+}
+
 @ApiTags("auth")
 @ApiBearerAuth()
 @Controller("auth")
@@ -672,8 +702,10 @@ export class OAuthController {
     @Query("returnTo") returnTo: string | undefined,
     @Res() res: RedirectResponse,
   ) {
-    const { authorizeUrl } = await this.oauth.startAuth(provider, returnTo);
-    res.redirect(302, authorizeUrl);
+    await toBrowser(res, async () => {
+      const { authorizeUrl } = await this.oauth.startAuth(provider, returnTo);
+      return authorizeUrl;
+    });
   }
 
   @Public()
@@ -683,14 +715,19 @@ export class OAuthController {
     @Param("provider") provider: string,
     @Query("code") code: string | undefined,
     @Query("state") state: string | undefined,
+    @Query("error") providerError: string | undefined,
     @Res() res: RedirectResponse,
   ) {
-    const { redirectUrl } = await this.oauth.handleCallback(
-      provider,
-      code,
-      state,
-    );
-    res.redirect(302, redirectUrl);
+    await toBrowser(res, async () => {
+      // The person refused (or the provider failed) on the provider's own page.
+      if (providerError) throw new BadRequestException("OAUTH_ACCESS_DENIED");
+      const { redirectUrl } = await this.oauth.handleCallback(
+        provider,
+        code,
+        state,
+      );
+      return redirectUrl;
+    });
   }
 
   @Public()
