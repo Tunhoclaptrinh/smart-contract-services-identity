@@ -96,7 +96,7 @@ sequenceDiagram
   P-->>I: GET /auth/oauth/{provider}/callback?code&state
   I->>I: So sánh state hằng thời gian, xoá ngay (1 lần), đổi code + code_verifier lấy profile
   alt Email chưa xác minh
-    I-->>W: 422 OAUTH_EMAIL_UNVERIFIED
+    I-->>W: 302 /auth/callback?error=OAUTH_EMAIL_UNVERIFIED
   else Đã có (provider, subject) hoặc email đã xác minh trùng tài khoản ACTIVE
     I->>I: Tìm/liên kết tài khoản, ghi audit LOGIN_OAUTH, sinh mã trao đổi 1 lần
   else Người dùng mới hoàn toàn (và SIGNUP != false)
@@ -143,8 +143,8 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `POST /auth/users/:id/password` | `users:reset-password` | 404 `USER_NOT_FOUND`; 403 khi `ORG_ADMIN` đụng tài khoản không được quản |
 | `POST /auth/reset-demo` | `demo:reset` | 404 `DEMO_LOGIN_DISABLED` |
 | `GET /auth/providers` | công khai | Trả danh sách provider đang bật (`github`, `google`) |
-| `GET /auth/oauth/:provider/start` | công khai, giới hạn theo IP | 302 sang provider; 400 `INVALID_RETURN_TO`; 404 `PROVIDER_DISABLED`; 429 `TOO_MANY_REQUESTS` |
-| `GET /auth/oauth/:provider/callback` | công khai, giới hạn theo IP | 302 về web kèm `code` 1 lần; 400 `INVALID_OAUTH_STATE`; 401 `OAUTH_EXCHANGE_FAILED`; 404 `PROVIDER_DISABLED`; 409 `OAUTH_ALREADY_LINKED`; 422 `OAUTH_EMAIL_UNVERIFIED` |
+| `GET /auth/oauth/:provider/start` | công khai, giới hạn theo IP | 302 sang provider; từ chối cũng là 302 về web `/auth/callback?error=` (`INVALID_RETURN_TO`, `PROVIDER_DISABLED`); 429 `TOO_MANY_REQUESTS` |
+| `GET /auth/oauth/:provider/callback` | công khai, giới hạn theo IP | 302 về web kèm `code` 1 lần; từ chối là 302 về web `/auth/callback?error=` (`OAUTH_ACCESS_DENIED` khi người dùng từ chối ở trang provider, `INVALID_OAUTH_STATE`, `OAUTH_EXCHANGE_FAILED`, `PROVIDER_DISABLED`, `OAUTH_ALREADY_LINKED`, `OAUTH_EMAIL_UNVERIFIED`), không trả JSON vì trình duyệt tới đây bằng chuyển trang |
 | `POST /auth/oauth/exchange` | công khai, giới hạn theo IP | 200 cấp cặp token RS256 + `sc_refresh`; 400 `INVALID_OR_EXPIRED_TOKEN`; 429 `TOO_MANY_REQUESTS` |
 | `GET /auth/oauth/links` | đã đăng nhập | 200 `{ hasPassword, links }` |
 | `POST /auth/oauth/link/:provider` | đã đăng nhập, giới hạn theo IP | 200 `{ authorizeUrl, state }`; 400 `INVALID_RETURN_TO`; 404 `PROVIDER_DISABLED` |
