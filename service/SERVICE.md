@@ -16,10 +16,11 @@ làm đổi phạm vi (luật ở mục 4 của `CLAUDE.md`, CI `pnpm check:docs
 
 | Tệp | Làm gì |
 | --- | --- |
-| `main.ts` | Module gốc: `AuthController`, `OAuthController`, `JwksController`, `BaseController` (CRUD `/resources`), `PermissionsController`, `AuditExportController`, `HealthController`; `ThrottlerModule`; guard toàn cục theo thứ tự `ClientThrottlerGuard` → `AuthGuard` → `RolesGuard`; `bootstrapService({ port: 3001 })`, seed trước khi nghe |
+| `main.ts` | Module gốc: `AuthController`, `OAuthController`, `DirectoryController`, `JwksController`, `BaseController` (CRUD `/resources`), `PermissionsController`, `AuditExportController`, `HealthController`; `ThrottlerModule`; guard toàn cục theo thứ tự `ClientThrottlerGuard` → `AuthGuard` → `RolesGuard`; `bootstrapService({ port: 3001 })`, seed trước khi nghe |
 | `auth.ts` | `AuthService`: phiên (`login` có khoá tài khoản, `refresh` xoay vòng, `logout`, `issueSession` dùng chung cho SSO), mật khẩu (`changePassword`, `forgotPassword`, `resetPasswordWithToken`, `resetPassword` của quản trị), lời mời (`invite`, `invitation`, `acceptInvitation`), `outbox` (demo), `register`, `demoAccounts`/`demoLogin`, `authenticate`, `seed`; `AuthGuard`; `JwksController`; `AuthController` (route `/auth/*`, đặt cookie `sc_refresh`) |
 | `oauth.ts` | `OAuthService`, `OAuthController`: OAuth2/OIDC Authorization Code + PKCE cho `github` và `google` (thuần `fetch`, không thêm thư viện ngoài); quản lý `oauth-states` (hết hạn 10 phút, dùng một lần, so sánh hằng thời gian `timingSafeEqual`), bảng liên kết `(provider, subject)` duy nhất (`oauth-links`), mã trao đổi một lần `OAUTH_EXCHANGE`, chặn open redirect `safeReturnTo`, liên kết/gỡ liên kết |
-| `dto.ts` | DTO `class-validator` của mọi body `/auth/*` và `/auth/oauth/*` (lớp kiểm 1: hình dạng) |
+| `directory.ts` | `DirectoryService`, `DirectoryController`: `GET /directory/people`, người của công ty mình hoặc của một nhà cung cấp để người soạn chọn thành viên, người ký theo tên hoặc email |
+| `dto.ts` | DTO `class-validator` của mọi body `/auth/*` và `/auth/oauth/*`, tham số `GET /directory/people` (lớp kiểm 1: hình dạng) |
 | `credentials.ts` | Chính sách mật khẩu (`passwordProblem`), sinh và băm bí mật, hàng refresh token và mã một lần, hộp thư đi (`sendMail`), `webLink` |
 | `throttle.ts` | `ClientThrottlerGuard`: giới hạn theo địa chỉ client (`x-forwarded-for` sau gateway), 429 `TOO_MANY_REQUESTS` |
 | `seed-directory.ts` | Danh bạ seed: tổ chức `OPS`, các công ty và tài khoản mẫu (`buildDirectory`), tài khoản nổi bật cho màn đăng nhập demo |
@@ -148,6 +149,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `POST /auth/oauth/exchange` | công khai, giới hạn theo IP | 200 cấp cặp token RS256 + `sc_refresh`; 400 `INVALID_OR_EXPIRED_TOKEN`; 429 `TOO_MANY_REQUESTS` |
 | `GET /auth/oauth/links` | đã đăng nhập | 200 `{ hasPassword, links }` |
 | `POST /auth/oauth/link/:provider` | đã đăng nhập, giới hạn theo IP | 200 `{ authorizeUrl, state }`; 400 `INVALID_RETURN_TO`; 404 `PROVIDER_DISABLED` |
+| `GET /directory/people` | `contracts:draft-write` (CONTRACT_OWNER, LEGAL_REVIEWER) | 200 `{ organization, items[{ userId, name, email, role, title }], total }`; `?organizationId=` một nhà cung cấp (mặc định công ty mình), `?search=` tên hoặc email; 404 `ORGANIZATION_NOT_FOUND` cho công ty lạ, bên mua khác hoặc `OPS`; 400 `search` quá 100 ký tự |
 | `DELETE /auth/oauth/link/:provider` | đã đăng nhập, giới hạn theo IP | 200 `{ unlinked: true }`; 404 `OAUTH_LINK_NOT_FOUND`; 409 `CANNOT_UNLINK_LAST_AUTH` |
 | CRUD `/resources/{organizations,users,settings}` | theo `permissions.json` | lỗi của chassis (`MODULES.md`) |
 
@@ -185,7 +187,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `test/auth.test.mjs` | Đăng ký, đăng nhập, demo, SoD khi đặt lại mật khẩu |
 | `test/resource.test.mjs` | CRUD chung trên dữ liệu của identity |
 | `test/auth-flows.test.mjs` | Chính sách mật khẩu, refresh xoay vòng và phát hiện dùng lại, đăng xuất, khoá tài khoản, đổi và đặt lại mật khẩu, lời mời |
-| `test/http.test.mjs` | Chạy service thật: DTO 400 kèm `errors[]`, cookie refresh, 401/403/404, JWKS, 202 quên mật khẩu, 429 theo IP |
+| `test/http.test.mjs` | Chạy service thật: DTO 400 kèm `errors[]`, cookie refresh, 401/403/404, JWKS, 202 quên mật khẩu, 429 theo IP; danh bạ người soạn chọn (công ty mình, nhà cung cấp, tìm theo email, ẩn bên mua khác) |
 | `test/oauth.test.mjs` | SSO GitHub & Google bằng mock HTTP server (PKCE, state hằng thời gian/hết hạn/dùng lại, email chưa xác minh, tạo tài khoản mới/liên kết qua email, open redirect, gỡ liên kết cuối, rate limit, provider tắt) |
 
 ## Rà soát nghiệp vụ
@@ -205,6 +207,9 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 - Mời thành viên thay cho việc quản trị đặt sẵn mật khẩu: người dùng tự chọn mật khẩu, quản trị không
   biết mật khẩu của ai.
 - DTO cho mọi body, lỗi RFC 9457 có `errors[]` theo trường.
+- Danh bạ chọn người ký (`GET /directory/people`) thay `uploadFormOptions` của bản cũ: tìm theo tên
+  hoặc email thay vì gõ mã người dùng, chỉ lộ người của công ty mình và nhà cung cấp, công ty khác trả
+  cùng 404 để không dò được ai làm ở đâu.
 
 ## Quản trị ma trận quyền lúc chạy (P3)
 

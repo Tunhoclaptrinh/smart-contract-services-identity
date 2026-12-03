@@ -232,3 +232,19 @@ export class OAuthLinkDto {
   @MaxLength(500)
   returnTo?: string;
 }
+
+/** Query of `GET /directory/people`: a supplier company (default: the caller's) and a name or email. */
+export class DirectoryPeopleQueryDto {
+  @ApiPropertyOptional({ example: "S015" })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  organizationId?: string;
+
+  @ApiPropertyOptional({ example: "finance@novaan.vn" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+}

@@ -148,3 +148,62 @@ test("sign-in routes are rate limited per client address", async () => {
   );
   assert.equal(other.status, 401);
 });
+
+const demoToken = async (email) => {
+  const res = await post("/auth/demo-login", { email });
+  assert.equal(res.status, 200);
+  return (await res.json()).data.accessToken;
+};
+const people = (token, query = "") =>
+  fetch(`${base}/directory/people${query}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+
+test("a drafter lists the people of its own company and of a supplier, by name or email", async () => {
+  const owner = await demoToken("owner@novaan.vn");
+  const own = await people(owner);
+  assert.equal(own.status, 200);
+  const mine = (await own.json()).data;
+  assert.equal(mine.organization.id, "B010");
+  assert.equal(mine.total, mine.items.length);
+  const emails = mine.items.map((p) => p.email);
+  assert.ok(emails.includes("finance@novaan.vn"));
+  assert.ok(emails.every((e) => e.endsWith("@novaan.vn")));
+  for (const p of mine.items)
+    assert.deepEqual(Object.keys(p).sort(), [
+      "email",
+      "name",
+      "role",
+      "title",
+      "userId",
+    ]);
+
+  const found = (await (await people(owner, "?search=FINANCE@novaan")).json())
+    .data.items;
+  assert.deepEqual(
+    found.map((p) => p.email),
+    ["finance@novaan.vn"],
+  );
+
+  const supplier = (await (await people(owner, "?organizationId=S015")).json())
+    .data;
+  assert.equal(supplier.organization.kind, "SUPPLIER");
+  assert.ok(supplier.items.some((p) => p.email === "supplier@phuminh.vn"));
+});
+
+test("other buyers and the platform stay hidden; readers without draft rights are refused", async () => {
+  const owner = await demoToken("owner@novaan.vn");
+  for (const organizationId of ["B020", "OPS", "NOPE"]) {
+    const res = await people(owner, `?organizationId=${organizationId}`);
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).code, "ORGANIZATION_NOT_FOUND");
+  }
+  const tooLong = await people(owner, `?search=${"x".repeat(101)}`);
+  assert.equal(tooLong.status, 400);
+
+  const supplier = await demoToken("supplier@phuminh.vn");
+  const denied = await people(supplier, "?organizationId=S015");
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).code, "PERMISSION_DENIED");
+  assert.equal((await fetch(`${base}/directory/people`)).status, 401);
+});
