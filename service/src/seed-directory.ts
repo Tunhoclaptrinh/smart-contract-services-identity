@@ -32,6 +32,11 @@ export interface AccountSpec {
 
 const DEMO_ORG = { id: "B010", name: "Nova An Business JSC" };
 const DEMO_SUPPLIER = { id: "S015", name: "Phú Minh Technology JSC" };
+/**
+ * A second buyer that is party to none of the demo contracts: its owner may read contracts, but
+ * only its own organization's, so cross-organization checks (BR-A01) have someone to try with.
+ */
+const OTHER_BUYER = { id: "B020", name: "Hòa Bình Logistics JSC" };
 
 export function buildDirectory(): {
   organizations: OrganizationSpec[];
@@ -63,6 +68,15 @@ export function buildDirectory(): {
       email: "contact@phuminh.vn",
       category: "TECHNOLOGY",
       region: "HANOI",
+      origin: "SEED",
+    },
+    {
+      ...OTHER_BUYER,
+      code: OTHER_BUYER.id,
+      kind: "BUYER",
+      email: "contact@hoabinhlogistics.vn",
+      category: "LOGISTICS",
+      region: "HAIPHONG",
       origin: "SEED",
     },
   ];
@@ -121,6 +135,14 @@ export function buildDirectory(): {
       DEMO_ORG,
     ),
     account(
+      "u-novaan-finance",
+      "finance@novaan.vn",
+      "Lê Thu Trang",
+      "Kế toán trưởng",
+      "FINANCE_APPROVER",
+      DEMO_ORG,
+    ),
+    account(
       "u-novaan-controller",
       "controller@novaan.vn",
       "Đỗ Minh Khoa",
@@ -135,6 +157,14 @@ export function buildDirectory(): {
       "Đại diện nhà cung cấp",
       "SUPPLIER",
       DEMO_SUPPLIER,
+    ),
+    account(
+      "u-hoabinh-owner",
+      "owner@hoabinhlogistics.vn",
+      "Phạm Quốc Bảo",
+      "Giám đốc mua hàng",
+      "CONTRACT_OWNER",
+      OTHER_BUYER,
     ),
   ];
   return { organizations, accounts };
