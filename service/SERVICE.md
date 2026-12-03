@@ -174,7 +174,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | Tệp cũ | Sang | Trạng thái |
 | --- | --- | --- |
 | `apps/api/src/auth.ts` | `service/src/auth.ts` | Xong; token RS256 (`signActorToken`/`verifyActorToken`) |
-| Danh bạ seed (`OPS`, Nova An B010, Phú Minh S015) | `service/src/seed-directory.ts` | Xong |
+| Danh bạ seed (`OPS`, Nova An B010 có kế toán trưởng, Phú Minh S015, bên mua thứ ba Hòa Bình B020) | `service/src/seed-directory.ts` | Xong |
 | `tests/foundation/resource.test.mjs` | `service/test/resource.test.mjs` | Xong |
 | Đăng ký công ty (bản BTL) | `service/test/auth.test.mjs` | Xong |
 
