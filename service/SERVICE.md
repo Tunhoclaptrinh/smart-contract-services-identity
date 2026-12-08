@@ -169,6 +169,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 
 | Phát | Nhận |
 | --- | --- |
+| `organization.registered` `{ organizationId, kind, name, taxCode }` khi công ty tự đăng ký (`POST /auth/register`, outbox cùng giao dịch) → contract gắn nháp chờ nhà cung cấp cùng mã số thuế | — |
 | (sau) `user.disabled` để service khác chặn sớm | — |
 
 ## Nguồn CodeCash

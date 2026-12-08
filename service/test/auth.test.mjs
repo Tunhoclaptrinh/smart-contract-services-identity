@@ -72,6 +72,33 @@ test("a company signs up with its account administrator and is signed in", async
   assert.equal(again.user.id, actor.id);
 });
 
+test("sign-up publishes organization.registered with the company's tax code", async () => {
+  const session = await signUp({ taxCode: "0312345678" });
+  const events = (await repo.list("outbox")).map((row) => row.event);
+  const registered = events.filter((e) => e.type === "organization.registered");
+  assert.equal(registered.length, 1);
+  const [event] = registered;
+  assert.equal(event.source, "identity");
+  assert.deepEqual(event.subject, {
+    resource: "organizations",
+    id: session.user.organizationId,
+  });
+  assert.deepEqual(event.data, {
+    organizationId: session.user.organizationId,
+    kind: "SUPPLIER",
+    name: "Công ty Minh Long",
+    taxCode: "0312345678",
+  });
+  // A refused sign-up writes no event.
+  await assert.rejects(signUp({ code: "ML09" }));
+  assert.equal(
+    (await repo.list("outbox")).filter(
+      (row) => row.event.type === "organization.registered",
+    ).length,
+    1,
+  );
+});
+
 test("sign-up refuses taken emails and codes, platform kinds and weak input", async () => {
   await signUp();
   const before = (await repo.list("users")).length;

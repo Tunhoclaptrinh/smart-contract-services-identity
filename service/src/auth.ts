@@ -39,6 +39,9 @@ import {
   signingKey,
   signActorToken,
   verifyActorToken,
+  enqueue,
+  newEvent,
+  OUTBOX,
 } from "@sc/nest-common";
 import type {
   Actor,
@@ -137,6 +140,9 @@ export interface Session {
   refreshExpiresIn: number;
   user: Actor;
 }
+
+/** Event of a company signing itself up (packages/contracts/events.json). */
+export const ORGANIZATION_REGISTERED = "organization.registered";
 
 @Injectable()
 export class AuthService {
@@ -758,7 +764,8 @@ export class AuthService {
   /**
    * Self sign-up: a company and its account administrator (ORG_ADMIN), who then invites the
    * company's business accounts. Nobody signs up into an existing company or into a controller
-   * or platform role, so segregation of duties holds. Returns a session like sign-in.
+   * or platform role, so segregation of duties holds. Returns a session like sign-in, and
+   * publishes `organization.registered` (contract links drafts waiting for its tax code).
    */
   async register(body: unknown) {
     if (!signUpEnabled()) throw new NotFoundException("SIGNUP_DISABLED");
@@ -807,7 +814,7 @@ export class AuthService {
       passwordHash,
     };
     await this.repo.transact(
-      ["organizations", "users"],
+      ["organizations", "users", OUTBOX],
       (tables) => {
         if (
           tables.organizations.some(
@@ -829,6 +836,27 @@ export class AuthService {
           origin: "APP",
         });
         tables.users.push(user);
+        // In the same transaction, so a company that exists always has its event: contract
+        // links the drafts waiting for a supplier with this tax code.
+        enqueue(
+          tables,
+          newEvent({
+            type: ORGANIZATION_REGISTERED,
+            source: "identity",
+            subject: { resource: "organizations", id: orgId },
+            organizationId: orgId,
+            actor: user as unknown as Actor,
+            data: {
+              organizationId: orgId,
+              kind: String(organization.kind),
+              name: String(organization.name),
+              taxCode:
+                typeof organization.taxCode === "string"
+                  ? organization.taxCode
+                  : null,
+            },
+          }),
+        );
       },
       [
         {
