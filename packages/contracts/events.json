@@ -20,6 +20,15 @@
       "recipientIds": true
     },
     {
+      "type": "organization.registered",
+      "producer": "identity",
+      "consumers": ["contract"],
+      "status": "implemented",
+      "meaning": "A company signed itself up (POST /auth/register); contract links the drafts waiting for a supplier with the same tax code.",
+      "data": ["organizationId", "kind", "name", "taxCode"],
+      "recipientIds": false
+    },
+    {
       "type": "signing.step_ready",
       "producer": "signing",
       "consumers": ["audit"],
