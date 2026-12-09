@@ -23,7 +23,7 @@ làm đổi phạm vi (luật ở mục 4 của `CLAUDE.md`, CI `pnpm check:docs
 | `dto.ts` | DTO `class-validator` của mọi body `/auth/*` và `/auth/oauth/*`, tham số `GET /directory/people` (lớp kiểm 1: hình dạng) |
 | `credentials.ts` | Chính sách mật khẩu (`passwordProblem`), sinh và băm bí mật, hàng refresh token và mã một lần, hộp thư đi (`sendMail`), `webLink` |
 | `throttle.ts` | `ClientThrottlerGuard`: giới hạn theo địa chỉ client (`x-forwarded-for` sau gateway), 429 `TOO_MANY_REQUESTS` |
-| `seed-directory.ts` | Danh bạ seed: tổ chức `OPS`, các công ty và tài khoản mẫu (`buildDirectory`), tài khoản nổi bật cho màn đăng nhập demo |
+| `seed-directory.ts` | Danh bạ seed: tổ chức `OPS`, hai nhà cung cấp, hai bên mua và các tài khoản mẫu đủ vai trò (`buildDirectory`), tài khoản nổi bật cho màn đăng nhập demo |
 
 ## Sơ đồ luồng
 
@@ -177,7 +177,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | Tệp cũ | Sang | Trạng thái |
 | --- | --- | --- |
 | `apps/api/src/auth.ts` | `service/src/auth.ts` | Xong; token RS256 (`signActorToken`/`verifyActorToken`) |
-| Danh bạ seed (`OPS`, Nova An B010 có kế toán trưởng, Phú Minh S015, bên mua thứ ba Hòa Bình B020) | `service/src/seed-directory.ts` | Xong |
+| Danh bạ seed (`OPS`, Nova An B010 đủ các vai trò hợp đồng, Phú Minh S015 hai đại diện và một quản trị công ty, Minh Long S020, bên mua thứ ba Hòa Bình B020) | `service/src/seed-directory.ts` | Xong |
 | `tests/foundation/resource.test.mjs` | `service/test/resource.test.mjs` | Xong |
 | Đăng ký công ty (bản BTL) | `service/test/auth.test.mjs` | Xong |
 

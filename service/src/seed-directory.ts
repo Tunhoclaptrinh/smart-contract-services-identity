@@ -37,6 +37,8 @@ const DEMO_SUPPLIER = { id: "S015", name: "Phú Minh Technology JSC" };
  * only its own organization's, so cross-organization checks (BR-A01) have someone to try with.
  */
 const OTHER_BUYER = { id: "B020", name: "Hòa Bình Logistics JSC" };
+/** A second supplier, so a buyer has more than one company to contract with. */
+const OTHER_SUPPLIER = { id: "S020", name: "Minh Long Logistics JSC" };
 
 export function buildDirectory(): {
   organizations: OrganizationSpec[];
@@ -68,6 +70,15 @@ export function buildDirectory(): {
       email: "contact@phuminh.vn",
       category: "TECHNOLOGY",
       region: "HANOI",
+      origin: "SEED",
+    },
+    {
+      ...OTHER_SUPPLIER,
+      code: OTHER_SUPPLIER.id,
+      kind: "SUPPLIER",
+      email: "contact@minhlong.vn",
+      category: "LOGISTICS",
+      region: "DANANG",
       origin: "SEED",
     },
     {
@@ -157,6 +168,57 @@ export function buildDirectory(): {
       "Đại diện nhà cung cấp",
       "SUPPLIER",
       DEMO_SUPPLIER,
+    ),
+    account(
+      "u-novaan-owner2",
+      "pm2@novaan.vn",
+      "Phạm Quang Huy",
+      "Quản lý dự án",
+      "CONTRACT_OWNER",
+      DEMO_ORG,
+    ),
+    account(
+      "u-novaan-second",
+      "second@novaan.vn",
+      "Vương Mỹ Linh",
+      "Phó giám đốc tài chính",
+      "SECONDARY_APPROVER",
+      DEMO_ORG,
+    ),
+    account(
+      "u-novaan-legal",
+      "legal@novaan.vn",
+      "Ngô Thị Hạnh",
+      "Chuyên viên pháp chế",
+      "LEGAL_REVIEWER",
+      DEMO_ORG,
+    ),
+    account(
+      "u-phuminh-sales",
+      "sales@phuminh.vn",
+      "Bùi Văn Tâm",
+      "Trưởng phòng kinh doanh",
+      "SUPPLIER",
+      DEMO_SUPPLIER,
+    ),
+    {
+      ...account(
+        "u-phuminh-admin",
+        "admin@phuminh.vn",
+        "Lý Thanh Sơn",
+        "Quản trị tài khoản công ty",
+        "ORG_ADMIN",
+        DEMO_SUPPLIER,
+      ),
+      partyId: null,
+    },
+    account(
+      "u-minhlong-supplier",
+      "supplier@minhlong.vn",
+      "Đặng Hải Yến",
+      "Đại diện nhà cung cấp",
+      "SUPPLIER",
+      OTHER_SUPPLIER,
     ),
     account(
       "u-hoabinh-owner",
