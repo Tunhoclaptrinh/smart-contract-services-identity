@@ -658,7 +658,7 @@ paths:
       summary: People a contract drafter can name as members or signers
       description: >-
         The active accounts of the caller's own company, or of a supplier company given by
-        `organizationId` (as CodeCash's upload form listed buyer and supplier signers). Other
+        `organizationId` (so the form can list buyer and supplier signers). Other
         buyers, the platform and unknown companies are the same 404, so the route does not list
         who works where. `search` matches the name or email, without accents or case.
       x-permission: contracts:draft-write

@@ -2,7 +2,7 @@
 
 Identity service of the Smart Contract Workflow project: companies, accounts, sign-in, company
 sign-up, and the access tokens every other service verifies. Port 3001. What it owns, its
-endpoints and what came from CodeCash: [service/SERVICE.md](service/SERVICE.md).
+endpoints and what it improved on: [service/SERVICE.md](service/SERVICE.md).
 
 This repository is a service repository: the shared base (chassis `packages/nest-common`,
 configuration, CI) comes from the parent `smart-contract-services` (remote `upstream`) and is not
@@ -86,7 +86,7 @@ Cách chạy toàn hệ từ `main`, seed và điều kiện môi trường ở 
 [QUY_TRINH_NHANH.md](docs/QUY_TRINH_NHANH.md) quy định PR và kiểm tra.
 
 Nguồn khởi tạo và đối chiếu tệp được ghi ở [NGUON_GOC.md](docs/NGUON_GOC.md),
-[PHAN_TICH.md](docs/PHAN_TICH.md), [DOI_CHIEU_CODECASH.md](docs/DOI_CHIEU_CODECASH.md).
+[PHAN_TICH.md](docs/PHAN_TICH.md).
 Lịch sử phát triển nằm trong commit/PR và [CHANGELOG.md](CHANGELOG.md).
 
 ## Triển khai miễn phí trên cloud

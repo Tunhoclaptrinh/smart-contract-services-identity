@@ -172,15 +172,6 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 | `organization.registered` `{ organizationId, kind, name, taxCode }` khi công ty tự đăng ký (`POST /auth/register`, outbox cùng giao dịch) → contract gắn nháp chờ nhà cung cấp cùng mã số thuế | — |
 | (sau) `user.disabled` để service khác chặn sớm | — |
 
-## Nguồn CodeCash
-
-| Tệp cũ | Sang | Trạng thái |
-| --- | --- | --- |
-| `apps/api/src/auth.ts` | `service/src/auth.ts` | Xong; token RS256 (`signActorToken`/`verifyActorToken`) |
-| Danh bạ seed (`OPS`, Nova An B010 đủ các vai trò hợp đồng, Phú Minh S015 hai đại diện và một quản trị công ty, Minh Long S020, bên mua thứ ba Hòa Bình B020) | `service/src/seed-directory.ts` | Xong |
-| `tests/foundation/resource.test.mjs` | `service/test/resource.test.mjs` | Xong |
-| Đăng ký công ty (bản BTL) | `service/test/auth.test.mjs` | Xong |
-
 ## Test
 
 | Tệp | Kiểm gì |
@@ -197,10 +188,10 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
   mời, không đổi mật khẩu tài khoản kiểm soát viên hay vai trò nền tảng (`orgAdminRefusal`); lời mời
   của `ORG_ADMIN` luôn vào công ty của chính nó (bỏ qua `organizationId` gửi lên).
 
-## Cải tiến so với CodeCash
+## Cải tiến
 
 - Token mang người gọi trong claims, ký RS256: service khác xác thực không cần gọi identity và không
-  giữ bí mật ký (bản cũ là một khối, tra người dùng trong cùng cơ sở dữ liệu).
+  giữ bí mật ký.
 - Access token ngắn + refresh token xoay vòng có phát hiện dùng lại (OAuth 2.0 Security BCP).
 - Chống dò mật khẩu: khoá tài khoản sau 5 lần sai, giới hạn số request theo IP, so hash giả với email
   lạ để không lộ email nào tồn tại; quên mật khẩu luôn trả 202.
@@ -208,7 +199,7 @@ Chi tiết ở `service/openapi.yaml`. Body kiểm bằng DTO (`dto.ts`); lỗi 
 - Mời thành viên thay cho việc quản trị đặt sẵn mật khẩu: người dùng tự chọn mật khẩu, quản trị không
   biết mật khẩu của ai.
 - DTO cho mọi body, lỗi RFC 9457 có `errors[]` theo trường.
-- Danh bạ chọn người ký (`GET /directory/people`) thay `uploadFormOptions` của bản cũ: tìm theo tên
+- Danh bạ chọn người ký (`GET /directory/people`): tìm theo tên
   hoặc email thay vì gõ mã người dùng, chỉ lộ người của công ty mình và nhà cung cấp, công ty khác trả
   cùng 404 để không dò được ai làm ở đâu.
 
