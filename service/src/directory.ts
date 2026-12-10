@@ -32,9 +32,8 @@ export interface DirectoryPeople {
 }
 
 /**
- * The people a contract drafter picks members and signers from, as CodeCash's upload form did
- * (`uploadFormOptions`): the active accounts of the drafter's own company, or of a supplier company
- * the contract is with. Other buyers' and the platform's accounts stay hidden, and an unknown or
+ * The people a contract drafter picks members and signers from: the active accounts of the drafter's own company, or of a supplier company the
+ * contract is with. Other buyers' and the platform's accounts stay hidden, and an unknown or
  * hidden company is the same 404, so the route cannot be used to list who works where.
  */
 @Injectable()
